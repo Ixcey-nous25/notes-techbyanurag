@@ -4,6 +4,8 @@ import test from 'node:test';
 import worker from './index.ts';
 
 const ORIGIN = 'https://notes.techbyanurag.me';
+const MAIN_ORIGIN = 'https://techbyanurag.me';
+const VISUALIZE_ORIGIN = 'https://visualize.techbyanurag.me';
 const API_KEY = 'test-gemini-secret';
 const notes = [
   {
@@ -62,7 +64,7 @@ async function withFetchMock(t, handler) {
   return calls;
 }
 
-test('allows only the production origin and loopback development origins', async (t) => {
+test('allows the three production origins and loopback development origins', async (t) => {
   const calls = await withFetchMock(t, () => {
     throw new Error('Rejected origins must not reach upstream services.');
   });
@@ -75,12 +77,26 @@ test('allows only the production origin and loopback development origins', async
   assert.deepEqual(await denied.json(), { error: 'Origin is not allowed.' });
   assert.equal(calls.length, 0);
 
-  for (const origin of [ORIGIN, 'http://localhost:4321', 'http://127.0.0.1:8787']) {
+  for (const origin of [ORIGIN, MAIN_ORIGIN, VISUALIZE_ORIGIN, 'http://localhost:4321', 'http://127.0.0.1:8787']) {
     const response = await worker.fetch(request({ method: 'OPTIONS', origin }), {});
     assert.equal(response.status, 204);
     assertCors(response, origin);
-    assert.equal(response.headers.get('Access-Control-Allow-Methods'), 'POST, OPTIONS');
+    assert.equal(response.headers.get('Access-Control-Allow-Methods'), 'GET, POST, OPTIONS');
   }
+});
+
+test('serves the bounded published note index to the allowed portal origins', async (t) => {
+  const calls = await withFetchMock(t, (url) => {
+    assert.equal(url.href, `${ORIGIN}/notes-index.json`);
+    return Response.json(notes);
+  });
+  const response = await worker.fetch(request({ method: 'GET', origin: MAIN_ORIGIN }), {});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), MAIN_ORIGIN);
+  assert.match(response.headers.get('Vary') ?? '', /Origin/);
+  assert.equal(response.headers.get('Cache-Control'), 'public, max-age=60');
+  assert.deepEqual(await response.json(), notes);
+  assert.equal(calls.length, 1);
 });
 
 test('rejects malformed, oversized, non-string, empty, long, and extra-field payloads', async () => {
@@ -164,6 +180,9 @@ test('retrieves relevant notes, calls Gemini with the secret header, and returns
   assertCors(response);
   const payload = await response.json();
   assert.equal(typeof payload.answer, 'string');
+  assert.equal(payload.related.length, 1);
+  assert.equal(payload.related[0].title, notes[0].title);
+  assert.equal(typeof payload.related[0].snippet, 'string');
   assert.deepEqual(payload.sources, [{
     title: notes[0].title,
     url: notes[0].url,
@@ -176,6 +195,53 @@ test('retrieves relevant notes, calls Gemini with the secret header, and returns
   assert.match(geminiRequest.body.contents[0].parts[0].text, /ownership checks/);
   assert.match(geminiRequest.body.contents[0].parts[0].text, /IDOR hunting/);
   assert.doesNotMatch(geminiRequest.body.contents[0].parts[0].text, /forged external citation/);
+});
+
+test('matches partial query terms and returns every bounded related note', async (t) => {
+  const relatedNotes = [
+    ...notes,
+    {
+      title: 'Authentication boundaries',
+      url: `${ORIGIN}/authentication-boundaries/`,
+      tags: ['identity'],
+      summary: 'How authentication and authorization differ.',
+      body: 'Authentication establishes identity before authorization checks are applied.',
+    },
+    {
+      title: 'Auth token handling',
+      url: `${ORIGIN}/auth-token-handling/`,
+      tags: ['identity'],
+      summary: 'Authentication tokens must be validated.',
+      body: 'Validate token issuer, audience, and expiry.',
+    },
+    {
+      title: 'Authorization enforcement',
+      url: `${ORIGIN}/authorization-enforcement/`,
+      tags: ['access-control'],
+      summary: 'Authorization decisions belong on the server.',
+      body: 'Enforce authorization for every protected resource.',
+    },
+  ];
+  let geminiNotes;
+  await withFetchMock(t, (url, init) => {
+    if (url.href === `${ORIGIN}/notes-index.json`) return Response.json(relatedNotes);
+    const body = JSON.parse(init.body);
+    const context = body.contents[0].parts[0].text;
+    geminiNotes = JSON.parse(context.slice(context.indexOf('Published note records (JSON data): ') + 'Published note records (JSON data): '.length));
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: 'Authentication notes found.' }] } }],
+    });
+  });
+  const response = await worker.fetch(
+    request({ payload: { question: 'auth' }, ip: '192.0.2.56' }),
+    { GEMINI_API_KEY: API_KEY },
+  );
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.related.length, 4);
+  assert.equal(geminiNotes.length, 3);
+  assert.ok(payload.related.some((note) => note.title === notes[0].title));
+  assert.ok(payload.related.some((note) => note.title === 'Authentication boundaries'));
 });
 
 test('returns a grounded no-match response without calling Gemini', async (t) => {
@@ -194,6 +260,7 @@ test('returns a grounded no-match response without calling Gemini', async (t) =>
   assert.deepEqual(await response.json(), {
     answer: 'I could not find a relevant answer in the published notes.',
     sources: [],
+    related: [],
   });
   assert.equal(calls.length, 1);
 });
@@ -274,8 +341,8 @@ test('uses the Cloudflare IP rate-limit binding and fails closed if it is unavai
 
 test('the browser client uses safe DOM APIs and is loaded as an external script', async () => {
   const script = await readFile(new URL('../../public/scripts/ask-notes.js', import.meta.url), 'utf8');
-  const page = await readFile(new URL('../../src/pages/index.astro', import.meta.url), 'utf8');
-  assert.match(page, /<script defer src="\/scripts\/ask-notes\.js"><\/script>/);
+  const layout = await readFile(new URL('../../src/layouts/BaseLayout.astro', import.meta.url), 'utf8');
+  assert.match(layout, /<script defer src="\/scripts\/ask-notes\.js"><\/script>/);
   assert.match(script, /textContent/);
   assert.match(script, /createElement/);
   assert.doesNotMatch(script, /\.innerHTML\b|insertAdjacentHTML|eval\s*\(/);

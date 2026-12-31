@@ -9,6 +9,11 @@ const MAX_QUESTION_LENGTH = 300;
 const MAX_REQUESTS_PER_WINDOW = 15;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const MAX_RATE_LIMIT_BUCKETS = 500;
+const ALLOWED_ORIGINS = new Set([
+  'https://techbyanurag.me',
+  'https://visualize.techbyanurag.me',
+  NOTES_ORIGIN,
+]);
 
 interface Env {
   ASK_NOTES_LIMITER?: {
@@ -40,7 +45,7 @@ function isAllowedOrigin(origin: string | null): origin is string {
   try {
     const url = new URL(origin);
     if (url.origin !== origin || url.username || url.password) return false;
-    if (origin === NOTES_ORIGIN) return true;
+    if (ALLOWED_ORIGINS.has(origin)) return true;
     return (
       url.protocol === 'http:' &&
       (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
@@ -53,7 +58,7 @@ function isAllowedOrigin(origin: string | null): origin is string {
 function corsHeaders(origin: string): Headers {
   return new Headers({
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '600',
     'Cache-Control': 'no-store',
@@ -221,7 +226,33 @@ async function loadNotes(): Promise<IndexedNote[]> {
   }
 }
 
-function rankNotes(question: string, notes: IndexedNote[]): IndexedNote[] {
+async function handleIndexRequest(request: Request, env: Env, origin: string): Promise<Response> {
+  try {
+    if (await requestIsRateLimited(request, env)) {
+      return jsonResponse(
+        origin,
+        { error: 'Too many requests. Please try again in a minute.' },
+        429,
+        { 'Retry-After': '60' },
+      );
+    }
+  } catch {
+    console.warn('Ask My Notes rate limiter is unavailable.');
+    return jsonResponse(origin, { error: 'Ask My Notes is temporarily unavailable.' }, 503);
+  }
+
+  try {
+    const notes = await loadNotes();
+    const headers = corsHeaders(origin);
+    headers.set('Cache-Control', 'public, max-age=60');
+    return new Response(JSON.stringify(notes), { status: 200, headers });
+  } catch {
+    console.warn('Ask My Notes could not load its published notes index.');
+    return jsonResponse(origin, { error: 'The notes index is temporarily unavailable.' }, 503);
+  }
+}
+
+function rankNotes(question: string, notes: IndexedNote[]) {
   const ignoredTerms = new Set([
     'about', 'after', 'against', 'and', 'are', 'can', 'could', 'does', 'for',
     'from', 'have', 'how', 'into', 'its', 'not', 'that', 'the', 'their',
@@ -233,25 +264,47 @@ function rankNotes(question: string, notes: IndexedNote[]): IndexedNote[] {
 
   return notes
     .map((note) => {
-      const title = new Set(tokenize(note.title));
-      const tags = new Set(tokenize(note.tags.join(' ')));
-      const summary = new Set(tokenize(note.summary));
-      const body = new Set(tokenize(note.body));
+      const title = tokenize(note.title);
+      const tags = tokenize(note.tags.join(' '));
+      const summary = tokenize(note.summary);
+      const body = tokenize(note.body);
+      const matches = (tokens: string[], term: string) =>
+        tokens.some((token) => token.includes(term) || term.includes(token));
       const score = terms.reduce(
         (total, term) =>
           total +
-          (title.has(term) ? 8 : 0) +
-          (tags.has(term) ? 6 : 0) +
-          (summary.has(term) ? 3 : 0) +
-          (body.has(term) ? 1 : 0),
+          (matches(title, term) ? 8 : 0) +
+          (matches(tags, term) ? 6 : 0) +
+          (matches(summary, term) ? 3 : 0) +
+          (matches(body, term) ? 1 : 0),
         0,
       );
       return { note, score };
     })
     .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score || a.note.title.localeCompare(b.note.title))
-    .slice(0, 3)
-    .map(({ note }) => note);
+    .sort((a, b) => b.score - a.score || a.note.title.localeCompare(b.note.title));
+}
+
+function createRelatedNotes(
+  question: string,
+  ranked: ReturnType<typeof rankNotes>,
+) {
+  const terms = tokenize(question);
+  return ranked.map(({ note }) => {
+    const body = note.body.replace(/\s+/g, ' ').trim();
+    const lowerBody = body.toLowerCase();
+    const matchIndex = terms
+      .map((term) => lowerBody.indexOf(term))
+      .find((index) => index >= 0) ?? 0;
+    const start = Math.max(0, matchIndex - 80);
+    const snippet = `${start > 0 ? '…' : ''}${body.slice(start, start + 220).trim()}${start + 220 < body.length ? '…' : ''}`;
+    return {
+      title: note.title,
+      url: note.url,
+      tags: note.tags,
+      snippet,
+    };
+  });
 }
 
 const SYSTEM_PROMPT = [
@@ -385,13 +438,15 @@ async function handlePost(request: Request, env: Env, origin: string): Promise<R
     return jsonResponse(origin, { error: 'The notes index is temporarily unavailable.' }, 503);
   }
 
-  const relevantNotes = rankNotes(trimmedQuestion, notes);
-  if (relevantNotes.length === 0) {
+  const rankedNotes = rankNotes(trimmedQuestion, notes);
+  if (rankedNotes.length === 0) {
     return jsonResponse(origin, {
       answer: 'I could not find a relevant answer in the published notes.',
       sources: [],
+      related: [],
     });
   }
+  const relevantNotes = rankedNotes.slice(0, 3).map(({ note }) => note);
 
   let answer: string;
   try {
@@ -404,6 +459,7 @@ async function handlePost(request: Request, env: Env, origin: string): Promise<R
   return jsonResponse(origin, {
     answer,
     sources: relevantNotes.map(({ title, url }) => ({ title, url })),
+    related: createRelatedNotes(trimmedQuestion, rankedNotes),
   });
 }
 
@@ -415,8 +471,9 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
+    if (request.method === 'GET') return handleIndexRequest(request, env, origin);
     if (request.method !== 'POST') {
-      return jsonResponse(origin, { error: 'Method not allowed.' }, 405, { Allow: 'POST, OPTIONS' });
+      return jsonResponse(origin, { error: 'Method not allowed.' }, 405, { Allow: 'GET, POST, OPTIONS' });
     }
 
     return handlePost(request, env, origin);

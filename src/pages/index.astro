@@ -26,7 +26,7 @@ const tone: Record<string, string> = {
 ---
 
 <BaseLayout title="Notes — Anurag Notes" description="Structured cybersecurity study notes, methodology, recon, and infrastructure.">
-  <SiteHeader />
+  <SiteHeader transition:persist="site-navigation" />
   <main class="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
     <p class="font-mono text-xs text-mint-400">// notes — CMS module</p>
     <h1 class="mt-2 font-display text-3xl font-600 text-slate-50 sm:text-4xl">
@@ -82,22 +82,26 @@ const tone: Record<string, string> = {
       <div data-ask-notes-results hidden class="mt-3 rounded-lg border border-ink-700 bg-ink-950/70 p-4">
         <p data-ask-notes-answer class="whitespace-pre-wrap text-sm leading-relaxed text-slate-200"></p>
         <ul data-ask-notes-sources class="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-mono text-xs"></ul>
+        <section data-ask-notes-related hidden class="mt-5 border-t border-ink-700 pt-4" aria-label="Related notes">
+          <h3 class="font-mono text-xs uppercase tracking-wider text-mint-400">Related notes</h3>
+          <ul data-ask-notes-related-list class="mt-3 grid max-h-96 gap-3 overflow-auto pr-2 sm:grid-cols-2"></ul>
+        </section>
       </div>
     </section>
 
-    <section data-tilt-card data-reveal="up" class="mt-10 rounded-xl border border-ink-700/80 bg-ink-900/60 p-5 sm:p-7">
-      <div class="max-w-2xl">
+    <details data-tilt-card data-reveal="up" class="submit-panel glass-card mt-10 rounded-xl border border-ink-700/80 p-5 sm:p-7">
+      <summary class="max-w-2xl rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-mint-400">
         <p class="font-mono text-xs text-mint-400">// note creator</p>
         <h2 class="mt-2 font-display text-xl font-600 text-slate-100">Submit a study note</h2>
         <p class="mt-2 text-sm text-slate-400">
-          Submissions open a review pull request. Notes appear on the site only after a maintainer
-          reviews and merges the change.
+          Expand the form to open a review pull request. Notes appear only after a maintainer reviews
+          and merges the change.
         </p>
         <p class="mt-2 text-xs text-warn-400">
           Submissions create public GitHub pull requests. Do not include credentials, client data, or
           other confidential information.
         </p>
-      </div>
+      </summary>
 
       <form
         id="note-creator"
@@ -209,7 +213,7 @@ const tone: Record<string, string> = {
           Set PUBLIC_NOTE_SUBMIT_URL in the site build environment to enable submissions.
         </p>
       )}
-    </section>
+    </details>
 
     {fileNotes.length === 0 && (
       <p
@@ -219,10 +223,20 @@ const tone: Record<string, string> = {
         No notes published yet.
       </p>
     )}
-    <div id="notes-index" class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <section class="note-toolbar mt-10" aria-label="Filter published notes">
+      <label class="sr-only" for="notes-search">Search published notes</label>
+      <input id="notes-search" type="search" data-note-search placeholder="Search title, description, or tag" autocomplete="off" />
+      <label class="sr-only" for="notes-tag-filter">Filter by tag</label>
+      <select id="notes-tag-filter" data-note-tag-filter>
+        <option value="">All tags</option>
+      </select>
+      <p data-note-filter-status class="basis-full text-xs text-slate-500" role="status" aria-live="polite"></p>
+    </section>
+    <div id="notes-index" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {fileNotes.map((note, index) => (
           <a
             href={`/${note.slug}/`}
+            data-note-tags={note.tags.join(' ')}
             data-tilt-card
             data-reveal="up"
             data-reveal-order={index}
@@ -251,8 +265,6 @@ const tone: Record<string, string> = {
   </main>
   <SiteFooter />
 </BaseLayout>
-
-<script defer src="/scripts/ask-notes.js"></script>
 
 <script>
   import { getSupabase } from '../lib/supabase';
@@ -292,6 +304,7 @@ const tone: Record<string, string> = {
     card.className = 'group flex flex-col rounded-xl border border-ink-700/80 bg-ink-900/60 p-5 transition duration-200 hover:-translate-y-1 hover:border-mint-500/40 hover:bg-ink-850';
     card.dataset.tiltCard = '';
     card.dataset.reveal = 'up';
+    card.dataset.noteTags = (Array.isArray(note.tags) ? note.tags : []).filter((tag) => typeof tag === 'string').join(' ');
     card.classList.add('is-visible');
 
     const metadata = document.createElement('div');

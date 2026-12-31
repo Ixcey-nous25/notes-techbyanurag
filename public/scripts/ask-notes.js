@@ -1,6 +1,12 @@
 (() => {
+  const root = document.documentElement;
+  if (root.dataset.askNotesScriptReady === 'true') return;
+  root.dataset.askNotesScriptReady = 'true';
+
+  const initializeAskNotes = () => {
   const panel = document.querySelector('[data-ask-notes]');
   if (!(panel instanceof HTMLElement)) return;
+  if (panel.dataset.askNotesReady === 'true') return;
 
   const form = panel.querySelector('[data-ask-notes-form]');
   const questionField = panel.querySelector('[data-ask-notes-question]');
@@ -9,6 +15,8 @@
   const results = panel.querySelector('[data-ask-notes-results]');
   const answer = panel.querySelector('[data-ask-notes-answer]');
   const sources = panel.querySelector('[data-ask-notes-sources]');
+  const relatedPanel = panel.querySelector('[data-ask-notes-related]');
+  const relatedList = panel.querySelector('[data-ask-notes-related-list]');
   if (
     !(form instanceof HTMLFormElement) ||
     !(questionField instanceof HTMLInputElement) ||
@@ -16,10 +24,13 @@
     !(status instanceof HTMLElement) ||
     !(results instanceof HTMLElement) ||
     !(answer instanceof HTMLElement) ||
-    !(sources instanceof HTMLUListElement)
+    !(sources instanceof HTMLUListElement) ||
+    !(relatedPanel instanceof HTMLElement) ||
+    !(relatedList instanceof HTMLUListElement)
   ) {
     return;
   }
+  panel.dataset.askNotesReady = 'true';
 
   const endpoint = panel.dataset.endpoint ?? '';
   const isAllowedEndpoint = () => {
@@ -44,6 +55,8 @@
   const clearResults = () => {
     answer.textContent = '';
     sources.replaceChildren();
+    relatedList.replaceChildren();
+    relatedPanel.hidden = true;
     results.hidden = true;
   };
 
@@ -70,6 +83,44 @@
       listItem.append(link);
       sources.append(listItem);
     }
+  };
+
+  const renderRelated = (items) => {
+    relatedList.replaceChildren();
+    if (!Array.isArray(items)) {
+      relatedPanel.hidden = true;
+      return;
+    }
+
+    for (const item of items) {
+      if (!item || typeof item.title !== 'string' || typeof item.url !== 'string') continue;
+      let url;
+      try {
+        url = new URL(item.url);
+      } catch {
+        continue;
+      }
+      if (url.origin !== 'https://notes.techbyanurag.me' || url.protocol !== 'https:') continue;
+
+      const card = document.createElement('li');
+      const link = document.createElement('a');
+      const snippet = document.createElement('p');
+      const tags = document.createElement('p');
+      card.className = 'rounded-lg border border-ink-700 bg-ink-900/60 p-3';
+      link.href = url.href;
+      link.rel = 'noopener noreferrer';
+      link.className = 'font-display text-sm font-500 text-mint-300 underline decoration-mint-500/30 underline-offset-4';
+      link.textContent = item.title.slice(0, 180);
+      snippet.className = 'mt-2 text-xs leading-relaxed text-slate-400';
+      snippet.textContent = typeof item.snippet === 'string' ? item.snippet.slice(0, 240) : '';
+      tags.className = 'mt-2 font-mono text-[10px] text-slate-500';
+      tags.textContent = Array.isArray(item.tags)
+        ? item.tags.filter((tag) => typeof tag === 'string').slice(0, 8).map((tag) => `#${tag.slice(0, 40)}`).join(' ')
+        : '';
+      card.append(link, snippet, tags);
+      relatedList.append(card);
+    }
+    relatedPanel.hidden = relatedList.childElementCount === 0;
   };
 
   form.addEventListener('submit', async (event) => {
@@ -109,6 +160,7 @@
 
       answer.textContent = payload.answer.slice(0, 5000);
       renderSources(payload.sources);
+      renderRelated(payload.related);
       results.hidden = false;
       status.textContent = 'Answer grounded in the published notes.';
     } catch {
@@ -118,4 +170,8 @@
       form.removeAttribute('aria-busy');
     }
   });
+  };
+
+  document.addEventListener('astro:page-load', initializeAskNotes);
+  initializeAskNotes();
 })();

@@ -72,7 +72,7 @@ const bodyNodes = await renderSafeNoteMarkdownTree(note.body);
 ---
 
 <BaseLayout title={`${note.data.title} — Anurag Notes`} description={note.data.description}>
-  <SiteHeader />
+  <SiteHeader transition:persist="site-navigation" />
   <main class="mx-auto max-w-3xl px-4 py-16 sm:px-6 md:py-24">
     <a href="/" class="font-mono text-xs text-slate-500 transition hover:text-mint-300">&larr; back to notes</a>
 
