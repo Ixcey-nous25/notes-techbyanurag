@@ -1,7 +1,10 @@
 ---
+import { site } from '../config/site';
+
 const links = [
   { href: '/', label: 'Notes' },
-  { href: 'https://techbyanurag.me', label: 'Portfolio' },
+  { href: site.modules.main, label: 'Portfolio' },
+  { href: site.modules.visualizations, label: 'Visualizations' },
 ];
 
 const current = Astro.url.pathname.replace(/\/$/, '') || '/';

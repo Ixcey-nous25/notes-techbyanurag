@@ -227,18 +227,21 @@ function isDifficulty(value: unknown): value is NoteSubmission['difficulty'] {
   return value === 'beginner' || value === 'intermediate' || value === 'advanced';
 }
 
-function stripMetadataControls(value: string): string {
+function stripMetadataControls(value: unknown): string {
+  if (typeof value !== 'string') return '';
   return value.replace(/[\u0000-\u001f\u007f]/g, '').trim();
 }
 
-function stripBodyControls(value: string): string {
+function stripBodyControls(value: unknown): string {
+  if (typeof value !== 'string') return '';
   return value
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
     .replace(/\r\n?/g, '\n')
     .trim();
 }
 
-function decodeUrlEntities(value: string): string {
+function decodeUrlEntities(value: unknown): string {
+  if (typeof value !== 'string') return '';
   return value.replace(
     /&(?:#x([0-9a-f]+)|#([0-9]+)|(colon|tab|newline));?/gi,
     (entity, hex: string | undefined, decimal: string | undefined, named: string | undefined) => {
@@ -254,7 +257,8 @@ function decodeUrlEntities(value: string): string {
   );
 }
 
-function hasSafeMarkdownUrl(value: string): boolean {
+function hasSafeMarkdownUrl(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
   let decoded = decodeUrlEntities(value);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -711,9 +715,10 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function slugify(value: string): string {
+function slugify(value: unknown): string {
+  const text = typeof value === 'string' ? value : '';
   return (
-    value
+    text
       .normalize('NFKD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()

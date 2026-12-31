@@ -1,4 +1,5 @@
 ---
+# // DEMO_DATA: Sample note content for the standalone Notes site.
 title: 'Nmap recon pipeline for serious bug hunting'
 description: 'A structured workflow for asset discovery, port analysis, and turning noisy scans into high-signal targets.'
 tags: ['recon', 'nmap', 'methodology']

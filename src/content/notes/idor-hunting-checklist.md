@@ -1,4 +1,5 @@
 ---
+# // DEMO_DATA: Sample note content for the standalone Notes site.
 title: 'IDOR hunting: a checklist that still works'
 description: 'Object-level authorization failures remain the most common high finding. Here is the systematic way to find them.'
 tags: ['idor', 'web', 'methodology']

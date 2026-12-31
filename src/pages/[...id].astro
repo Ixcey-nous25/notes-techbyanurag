@@ -134,7 +134,9 @@ const bodyHtml = await renderSafeNoteMarkdown(note.body);
   const renderDbNote = async (row: DbNote) => {
     const toneClass = tone[row.difficulty] ?? tone.intermediate;
     const isoDate = new Date(row.created_at).toISOString();
-    const safeTags = (row.tags ?? []).map((tag) => tag.replace(/[^a-z0-9-]/gi, ''));
+    const safeTags = (Array.isArray(row.tags) ? row.tags : [])
+      .filter((tag): tag is string => typeof tag === 'string')
+      .map((tag) => tag.replace(/[^a-z0-9-]/gi, ''));
     const safeHtml = await renderSafeNoteMarkdown(row.body);
 
     const title = document.getElementById('note-title');

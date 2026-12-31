@@ -176,6 +176,27 @@ test('returns field-specific errors for invalid lengths, tags, and difficulty', 
   assert.match(fieldErrors.turnstileToken, /verification challenge/);
 });
 
+test('rejects missing and non-string POST fields without throwing', async (t) => {
+  installGithubMock(t);
+  const missingTitle = { ...validPayload() };
+  delete missingTitle.title;
+
+  const invalidSubmissions = [
+    ['title', missingTitle],
+    ['description', { ...validPayload(), description: null }],
+    ['tags', { ...validPayload(), tags: [null] }],
+    ['body', { ...validPayload(), body: {} }],
+    ['turnstileToken', { ...validPayload(), turnstileToken: null }],
+  ];
+
+  for (const [field, payload] of invalidSubmissions) {
+    const response = await submit(payload);
+    assert.equal(response.status, 400, field);
+    assert.ok((await response.json()).fieldErrors[field], field);
+    assertSecurityHeaders(response);
+  }
+});
+
 test('rejects unexpected and prototype-polluting keys and non-object JSON', async (t) => {
   installGithubMock(t);
   const prototypePayload = `{"title":"Safe title","description":"Valid description","tags":[],"difficulty":"beginner","body":"A safe body long enough for validation.","turnstileToken":"token","__proto__":{"isAdmin":true}}`;

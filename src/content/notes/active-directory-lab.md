@@ -1,4 +1,5 @@
 ---
+# // DEMO_DATA: Sample note content for the standalone Notes site.
 title: 'Setting up an Active Directory lab for attack practice'
 description: 'A minimal but realistic home lab: one DC, two workstations, and the attack paths worth rehearsing.'
 tags: ['active-directory', 'home-lab', 'windows']
