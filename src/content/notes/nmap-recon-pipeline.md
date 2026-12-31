@@ -39,4 +39,4 @@ Sort by what actually matters:
 ## Notes for the future
 
 Pipe results into a small parser that tags findings by confidence. The same JSON
-format will later feed the Labs graph on this site.
+format will later feed the Visualizations graph on this site.

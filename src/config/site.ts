@@ -3,8 +3,11 @@ export const site = {
   tagline: 'Cybersecurity notes & methodology',
   description: 'Structured cybersecurity study notes and methodology by Anurag.',
   url: 'https://notes.techbyanurag.me',
+  activeSection: 'notes',
   modules: {
-    main: 'https://techbyanurag.me',
-    visualizations: 'https://visualize.techbyanurag.me',
+    home: 'https://techbyanurag.me/',
+    architecture: 'https://techbyanurag.me/architecture',
+    visualizations: 'https://visualize.techbyanurag.me/',
+    notes: 'https://notes.techbyanurag.me/',
   },
 } as const;
