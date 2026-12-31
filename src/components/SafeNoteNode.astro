@@ -1,0 +1,38 @@
+---
+import {
+  safeNoteAttributes,
+  safeNoteTags,
+  type SafeNoteNode as Node,
+} from '../lib/render-note-markdown';
+
+interface Props {
+  node: Node;
+}
+
+const { node } = Astro.props;
+const tagName = node.type === 'element' && safeNoteTags.has(node.tagName) ? node.tagName : 'span';
+const Tag = tagName;
+
+const attributes: Record<string, string | number> = {};
+if (node.type === 'element') {
+  for (const [name, value] of Object.entries(node.properties)) {
+    if (!safeNoteAttributes.has(name)) continue;
+    if (name === 'className' && Array.isArray(value) && value.every((part) => typeof part === 'string')) {
+      attributes.class = value.join(' ');
+    } else if (typeof value === 'string') {
+      if ((name === 'href' || name === 'src') && /^\s*(?:javascript|data|vbscript):/i.test(value)) continue;
+      attributes[name] = value;
+    } else if (typeof value === 'number') {
+      attributes[name] = value;
+    }
+  }
+}
+---
+
+{node.type === 'text' ? (
+  node.value
+) : (
+  <Tag {...attributes}>
+    {node.children.map((child) => <Astro.self node={child} />)}
+  </Tag>
+)}

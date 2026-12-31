@@ -3,7 +3,10 @@ import { generateKeyPairSync, webcrypto } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import worker from './index.ts';
-import { renderSafeNoteMarkdown } from '../../src/lib/render-note-markdown.ts';
+import {
+  renderSafeNoteMarkdown,
+  renderSafeNoteMarkdownTree,
+} from '../../src/lib/render-note-markdown.ts';
 
 const ORIGIN = 'https://notes.techbyanurag.me';
 const PRIVATE_KEY = generateKeyPairSync('rsa', {
@@ -133,6 +136,16 @@ test('sanitizes Markdown HTML and dangerous URI schemes in the site renderer', a
   const code = await renderSafeNoteMarkdown('```html\n<script>alert(1)</script>\n```');
   assert.doesNotMatch(code, /<script>/i);
   assert.match(code, /(?:&lt;|&#x3c;)script/i);
+
+  const tree = await renderSafeNoteMarkdownTree([
+    '<script>alert(1)</script>',
+    '<img src=x onerror=alert(1)>',
+    '[unsafe](javascript:alert(1))',
+    'Safe **Markdown** remains.',
+  ].join('\n\n'));
+  const serializedTree = JSON.stringify(tree);
+  assert.doesNotMatch(serializedTree, /script|onerror|javascript:/i);
+  assert.match(serializedTree, /Safe/);
 });
 
 test('rejects raw HTML and unsafe link schemes before writing a note', async (t) => {

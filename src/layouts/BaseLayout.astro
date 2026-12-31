@@ -40,8 +40,8 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "form-action 'self'",
   "script-src 'self' https://challenges.cloudflare.com",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data:",
   `connect-src ${[...connectSources].join(' ')}`,
   'frame-src https://challenges.cloudflare.com',
@@ -71,18 +71,15 @@ const contentSecurityPolicy = [
     <meta name="twitter:description" content={description} />
     <meta name="theme-color" content="#050807" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
     <title>{title}</title>
 
 
   </head>
   <body class="min-h-screen bg-ink-950 text-slate-200">
+    <canvas data-ambient-canvas aria-hidden="true"></canvas>
     <slot />
+    <script defer src="/scripts/ambient-background.js"></script>
+    <script defer src="/scripts/site-motion.js"></script>
   </body>
 </html>
 

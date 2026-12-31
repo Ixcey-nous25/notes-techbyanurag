@@ -142,7 +142,7 @@ test('retrieves relevant notes, calls Gemini with the secret header, and returns
         },
       ]);
     }
-    if (url.href === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent') {
+    if (url.href === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent') {
       geminiRequest = { url, init, body: JSON.parse(init.body) };
       return Response.json({
         candidates: [{

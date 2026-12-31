@@ -40,6 +40,8 @@ const tone: Record<string, string> = {
     <section
       data-ask-notes
       data-endpoint={askNotesUrl}
+      data-tilt-card
+      data-reveal="up"
       class="mt-8 rounded-xl border border-mint-500/20 bg-ink-900/70 p-5 shadow-[0_0_32px_rgba(16,185,129,0.06)] sm:p-6"
       aria-labelledby="ask-notes-title"
     >
@@ -83,7 +85,7 @@ const tone: Record<string, string> = {
       </div>
     </section>
 
-    <section class="mt-10 rounded-xl border border-ink-700/80 bg-ink-900/60 p-5 sm:p-7">
+    <section data-tilt-card data-reveal="up" class="mt-10 rounded-xl border border-ink-700/80 bg-ink-900/60 p-5 sm:p-7">
       <div class="max-w-2xl">
         <p class="font-mono text-xs text-mint-400">// note creator</p>
         <h2 class="mt-2 font-display text-xl font-600 text-slate-100">Submit a study note</h2>
@@ -218,9 +220,12 @@ const tone: Record<string, string> = {
       </p>
     )}
     <div id="notes-index" class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {fileNotes.map((note) => (
+      {fileNotes.map((note, index) => (
           <a
             href={`/${note.slug}/`}
+            data-tilt-card
+            data-reveal="up"
+            data-reveal-order={index}
             class="group flex flex-col rounded-xl border border-ink-700/80 bg-ink-900/60 p-5 transition duration-200 hover:-translate-y-1 hover:border-mint-500/40 hover:bg-ink-850"
           >
             <div class="flex items-center justify-between gap-2">
@@ -256,7 +261,7 @@ const tone: Record<string, string> = {
     slug: string;
     title: string;
     description: string;
-    tags: string[];
+    tags: string[] | null;
     difficulty: 'beginner' | 'intermediate' | 'advanced';
     created_at: string;
   }
@@ -269,32 +274,56 @@ const tone: Record<string, string> = {
     advanced: 'border-alert-400/40 text-alert-400',
   };
 
-  const escapeHtml = (value: unknown) =>
-    (typeof value === 'string' ? value : '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  const createNoteCard = (note: NoteCard) => {
+    if (
+      typeof note.slug !== 'string' ||
+      typeof note.title !== 'string' ||
+      typeof note.description !== 'string' ||
+      !['beginner', 'intermediate', 'advanced'].includes(note.difficulty)
+    ) return null;
 
-  const cardHtml = (note: NoteCard) => {
+    const parsedDate = new Date(note.created_at);
+    if (Number.isNaN(parsedDate.valueOf())) return null;
+
     const toneClass = tone[note.difficulty] ?? tone.intermediate;
-    const isoDate = new Date(note.created_at).toISOString();
-    const date = isoDate.slice(0, 10);
-    return `
-      <a href="/${encodeURIComponent(note.slug)}/" class="group flex flex-col rounded-xl border border-ink-700/80 bg-ink-900/60 p-5 transition duration-200 hover:-translate-y-1 hover:border-mint-500/40 hover:bg-ink-850">
-        <div class="flex items-center justify-between gap-2">
-          <span class="rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${toneClass}">${escapeHtml(note.difficulty)}</span>
-          <time class="font-mono text-[11px] text-slate-500" datetime="${isoDate}">${date}</time>
-        </div>
-        <h2 class="mt-4 font-display text-base font-500 leading-snug text-slate-100 group-hover:text-mint-300">${escapeHtml(note.title)}</h2>
-        <p class="mt-2 flex-1 text-sm text-slate-400">${escapeHtml(note.description)}</p>
-        <div class="mt-4 flex flex-wrap gap-1.5">
-          ${(Array.isArray(note.tags) ? note.tags : [])
-            .filter((tag): tag is string => typeof tag === 'string')
-            .map((tag) => `<span class="rounded bg-ink-800 px-2 py-0.5 font-mono text-[10px] text-slate-400">#${escapeHtml(tag)}</span>`)
-            .join('')}
-        </div>
-      </a>`;
+    const path = `/${encodeURIComponent(note.slug)}/`;
+    const card = document.createElement('a');
+    card.href = path;
+    card.className = 'group flex flex-col rounded-xl border border-ink-700/80 bg-ink-900/60 p-5 transition duration-200 hover:-translate-y-1 hover:border-mint-500/40 hover:bg-ink-850';
+    card.dataset.tiltCard = '';
+    card.dataset.reveal = 'up';
+    card.classList.add('is-visible');
+
+    const metadata = document.createElement('div');
+    metadata.className = 'flex items-center justify-between gap-2';
+    const level = document.createElement('span');
+    level.className = `rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${toneClass}`;
+    level.textContent = note.difficulty;
+    const time = document.createElement('time');
+    time.className = 'font-mono text-[11px] text-slate-500';
+    time.dateTime = parsedDate.toISOString();
+    time.textContent = parsedDate.toISOString().slice(0, 10);
+    metadata.append(level, time);
+
+    const title = document.createElement('h2');
+    title.className = 'mt-4 font-display text-base font-500 leading-snug text-slate-100 group-hover:text-mint-300';
+    title.textContent = note.title;
+    const description = document.createElement('p');
+    description.className = 'mt-2 flex-1 text-sm text-slate-400';
+    description.textContent = note.description;
+
+    const tags = document.createElement('div');
+    tags.className = 'mt-4 flex flex-wrap gap-1.5';
+    for (const tag of Array.isArray(note.tags) ? note.tags : []) {
+      if (typeof tag !== 'string') continue;
+      const tagElement = document.createElement('span');
+      tagElement.className = 'rounded bg-ink-800 px-2 py-0.5 font-mono text-[10px] text-slate-400';
+      tagElement.textContent = `#${tag}`;
+      tags.append(tagElement);
+    }
+
+    card.append(metadata, title, description, tags);
+    return card;
   };
 
   const loadDbNotes = async () => {
@@ -311,8 +340,12 @@ const tone: Record<string, string> = {
       if (!data) return;
 
       for (const note of data as NoteCard[]) {
-        grid.querySelector(`a[href^="/${encodeURIComponent(note.slug)}/"]`)?.remove();
-        grid.insertAdjacentHTML('afterbegin', cardHtml(note));
+        const card = createNoteCard(note);
+        if (!card) continue;
+        const existingCard = Array.from(grid.querySelectorAll('a[href]'))
+          .find((link) => link.getAttribute('href') === card.getAttribute('href'));
+        existingCard?.remove();
+        grid.insertBefore(card, grid.firstChild);
         document.getElementById('notes-empty')?.remove();
       }
     } catch {

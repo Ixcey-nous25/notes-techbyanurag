@@ -2,10 +2,11 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import SafeNoteNode from '../components/SafeNoteNode.astro';
 import { getCollection } from 'astro:content';
 import { getSupabase } from '../lib/supabase';
 import type { NoteRow } from '../lib/supabase';
-import { renderSafeNoteMarkdown } from '../lib/render-note-markdown';
+import { renderSafeNoteMarkdownTree } from '../lib/render-note-markdown';
 
 export async function getStaticPaths() {
   const fileNotes = await getCollection('notes');
@@ -67,7 +68,7 @@ interface Props {
 
 const { note } = Astro.props;
 const { pubDate } = note.data;
-const bodyHtml = await renderSafeNoteMarkdown(note.body);
+const bodyNodes = await renderSafeNoteMarkdownTree(note.body);
 ---
 
 <BaseLayout title={`${note.data.title} — Anurag Notes`} description={note.data.description}>
@@ -100,14 +101,21 @@ const bodyHtml = await renderSafeNoteMarkdown(note.body);
       </div>
     </header>
 
-    <article id="note-article" class="prose-note mt-8" set:html={bodyHtml} />
+    <article id="note-article" class="prose-note mt-8">
+      {bodyNodes.map((node) => <SafeNoteNode node={node} />)}
+    </article>
   </main>
   <SiteFooter />
 </BaseLayout>
 
 <script>
   import { getSupabase } from '../lib/supabase';
-  import { renderSafeNoteMarkdown } from '../lib/render-note-markdown';
+  import {
+    renderSafeNoteMarkdownTree,
+    safeNoteAttributes,
+    safeNoteTags,
+    type SafeNoteNode,
+  } from '../lib/render-note-markdown';
 
   interface DbNote {
     slug: string;
@@ -129,15 +137,34 @@ const bodyHtml = await renderSafeNoteMarkdown(note.body);
     advanced: 'border-alert-400/40 text-alert-400',
   };
 
-  // The notes table is openly writable (single-author site, no sign-in), so
-  // anything read back from it is sanitized before it touches the DOM.
+  const createMarkdownNode = (node: SafeNoteNode): Node => {
+    if (node.type === 'text') return document.createTextNode(node.value);
+    if (!safeNoteTags.has(node.tagName)) return document.createDocumentFragment();
+
+    const element = document.createElement(node.tagName);
+    for (const [name, value] of Object.entries(node.properties)) {
+      if (!safeNoteAttributes.has(name)) continue;
+      const attributeName = name === 'className' ? 'class' : name;
+      if (name === 'className' && Array.isArray(value) && value.every((part) => typeof part === 'string')) {
+        element.setAttribute(attributeName, value.join(' '));
+      } else if (typeof value === 'string' || typeof value === 'number') {
+        if ((name === 'href' || name === 'src') && /^\s*(?:javascript|data|vbscript):/i.test(String(value))) continue;
+        element.setAttribute(attributeName, String(value));
+      }
+    }
+
+    for (const child of node.children) element.append(createMarkdownNode(child));
+    return element;
+  };
+
+  // Database note bodies are sanitized again before they touch the DOM.
   const renderDbNote = async (row: DbNote) => {
     const toneClass = tone[row.difficulty] ?? tone.intermediate;
     const isoDate = new Date(row.created_at).toISOString();
     const safeTags = (Array.isArray(row.tags) ? row.tags : [])
       .filter((tag): tag is string => typeof tag === 'string')
       .map((tag) => tag.replace(/[^a-z0-9-]/gi, ''));
-    const safeHtml = await renderSafeNoteMarkdown(row.body);
+    const safeNodes = await renderSafeNoteMarkdownTree(row.body);
 
     const title = document.getElementById('note-title');
     const description = document.getElementById('note-description');
@@ -164,7 +191,7 @@ const bodyHtml = await renderSafeNoteMarkdown(note.body);
         tagsEl.appendChild(span);
       }
     }
-    if (article) article.innerHTML = safeHtml;
+    if (article) article.replaceChildren(...safeNodes.map(createMarkdownNode));
 
     document.title = `${row.title} — Anurag Notes`;
   };

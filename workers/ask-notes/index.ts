@@ -1,7 +1,7 @@
 const NOTES_ORIGIN = 'https://notes.techbyanurag.me';
 const NOTES_INDEX_URL = `${NOTES_ORIGIN}/notes-index.json`;
 const GEMINI_URL =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 const MAX_REQUEST_BYTES = 4096;
 const MAX_INDEX_BYTES = 512 * 1024;
 const MAX_GEMINI_BYTES = 128 * 1024;

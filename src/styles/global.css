@@ -1,3 +1,6 @@
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/inter";
+@import "@fontsource/jetbrains-mono";
 @import "tailwindcss";
 
 @theme {
@@ -18,8 +21,8 @@
   --color-warn-400: #fbbf24;
   --color-alert-400: #f87171;
 
-  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -28,10 +31,24 @@ html {
 }
 
 body {
+  isolation: isolate;
   background-color: var(--color-ink-950);
   color: #e2e8e4;
   font-family: var(--font-body);
   line-height: 1.5;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -10%, rgb(16 185 129 / 8%), transparent),
+    linear-gradient(135deg, rgb(8 14 12 / 90%), rgb(5 8 7 / 98%));
+}
+
+[data-ambient-canvas] {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.34;
 }
 
 ::selection {
@@ -138,6 +155,37 @@ html[data-page-transition="arriving"] body {
     linear-gradient(to right, rgba(52, 211, 153, 0.045) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(52, 211, 153, 0.045) 1px, transparent 1px);
   background-size: 44px 44px;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-tilt-card] {
+    transform: perspective(900px) translate3d(0, 0, 0);
+    transform-style: preserve-3d;
+    transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  [data-tilt-card][data-tilt-state] {
+    transform: perspective(900px) translate3d(0, -4px, 8px) rotateX(1deg) rotateY(1deg);
+  }
+}
+
+.site-motion-ready [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: transform 480ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 480ms ease;
+}
+
+.site-motion-ready [data-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-motion-ready [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
 
 .text-glow {
