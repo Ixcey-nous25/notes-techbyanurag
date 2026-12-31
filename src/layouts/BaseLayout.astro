@@ -21,6 +21,19 @@ if (import.meta.env.PUBLIC_SUPABASE_URL) {
 if (import.meta.env.PUBLIC_NOTE_SUBMIT_URL) {
   connectSources.add(new URL(import.meta.env.PUBLIC_NOTE_SUBMIT_URL).origin);
 }
+if (import.meta.env.PUBLIC_ASK_NOTES_URL) {
+  const askNotesEndpoint = new URL(import.meta.env.PUBLIC_ASK_NOTES_URL);
+  const isLocalEndpoint =
+    askNotesEndpoint.protocol === 'http:' &&
+    (askNotesEndpoint.hostname === 'localhost' || askNotesEndpoint.hostname === '127.0.0.1');
+  if (askNotesEndpoint.protocol !== 'https:' && !isLocalEndpoint) {
+    throw new Error('PUBLIC_ASK_NOTES_URL must use HTTPS except for localhost testing.');
+  }
+  if (askNotesEndpoint.username || askNotesEndpoint.password) {
+    throw new Error('PUBLIC_ASK_NOTES_URL must not contain credentials.');
+  }
+  connectSources.add(askNotesEndpoint.origin);
+}
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",

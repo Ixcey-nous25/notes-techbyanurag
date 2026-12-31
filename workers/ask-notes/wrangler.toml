@@ -1,0 +1,9 @@
+name = "ask-notes"
+main = "index.ts"
+compatibility_date = "2026-12-31"
+workers_dev = true
+
+[[ratelimits]]
+name = "ASK_NOTES_LIMITER"
+namespace_id = "8392742"
+simple = { limit = 15, period = 60 }

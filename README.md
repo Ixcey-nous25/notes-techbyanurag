@@ -23,6 +23,14 @@ gh secret set PUBLIC_SUPABASE_ANON_KEY --repo Ixcey-nous25/notes-techbyanurag
 
 The note-submission form additionally requires the repository Actions variables `PUBLIC_NOTE_SUBMIT_URL` and `PUBLIC_TURNSTILE_SITE_KEY`. Deploy `workers/note-submitter` separately with Wrangler, install the configured GitHub App on this repository with contents and pull-request permissions, and set its `GITHUB_APP_PRIVATE_KEY` and `TURNSTILE_SECRET_KEY` as Worker secrets. Configure the Turnstile site key for `notes.techbyanurag.me`.
 
+The static `/notes-index.json` endpoint lists the published note content for the retrieval-only **Ask My Notes** assistant. Its Worker enforces an origin allowlist and Cloudflare's per-IP limit of 15 requests per minute. Deploy `workers/ask-notes` separately, set its `GEMINI_API_KEY` as a Wrangler secret, then set the GitHub Actions variable `PUBLIC_ASK_NOTES_URL` to that Worker’s HTTPS URL so the UI and CSP allow the configured endpoint.
+
+```sh
+cd workers/ask-notes
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler deploy
+```
+
 ## Checks
 
 ```sh

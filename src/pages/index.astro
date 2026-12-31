@@ -16,6 +16,7 @@ const fileNotes = (await getCollection('notes'))
   }));
 const submitUrl = import.meta.env.PUBLIC_NOTE_SUBMIT_URL ?? '';
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
+const askNotesUrl = import.meta.env.PUBLIC_ASK_NOTES_URL ?? '';
 
 const tone: Record<string, string> = {
   beginner: 'border-mint-500/40 text-mint-400',
@@ -35,6 +36,52 @@ const tone: Record<string, string> = {
       Structured write-ups and methodology notes. Submissions open a review pull request;
       approved notes are published by the next static-site build.
     </p>
+
+    <section
+      data-ask-notes
+      data-endpoint={askNotesUrl}
+      class="mt-8 rounded-xl border border-mint-500/20 bg-ink-900/70 p-5 shadow-[0_0_32px_rgba(16,185,129,0.06)] sm:p-6"
+      aria-labelledby="ask-notes-title"
+    >
+      <div class="max-w-2xl">
+        <p class="font-mono text-xs text-mint-400">// retrieval-only AI</p>
+        <h2 id="ask-notes-title" class="mt-1 font-display text-xl font-600 text-slate-100">
+          Ask My Notes
+        </h2>
+        <p class="mt-1 text-sm text-slate-400">
+          Search published notes with answers grounded in their content and linked sources.
+        </p>
+      </div>
+      <form data-ask-notes-form class="mt-4 flex flex-col gap-3 sm:flex-row">
+        <label class="sr-only" for="ask-notes-question">Your question</label>
+        <input
+          id="ask-notes-question"
+          data-ask-notes-question
+          type="search"
+          name="question"
+          required
+          maxlength="300"
+          autocomplete="off"
+          placeholder="e.g. What is the IDOR testing checklist?"
+          class="min-w-0 flex-1 rounded-md border border-ink-600 bg-ink-950 px-3 py-2 font-body text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-mint-500"
+        />
+        <button
+          data-ask-notes-submit
+          type="submit"
+          disabled={!askNotesUrl}
+          class="rounded-md bg-mint-500 px-4 py-2 font-mono text-sm font-500 text-ink-950 transition hover:bg-mint-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Ask
+        </button>
+      </form>
+      <p data-ask-notes-status role="status" aria-live="polite" class="mt-3 min-h-5 text-sm text-slate-400">
+        {!askNotesUrl && 'Set PUBLIC_ASK_NOTES_URL in the site build environment to enable note search.'}
+      </p>
+      <div data-ask-notes-results hidden class="mt-3 rounded-lg border border-ink-700 bg-ink-950/70 p-4">
+        <p data-ask-notes-answer class="whitespace-pre-wrap text-sm leading-relaxed text-slate-200"></p>
+        <ul data-ask-notes-sources class="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-mono text-xs"></ul>
+      </div>
+    </section>
 
     <section class="mt-10 rounded-xl border border-ink-700/80 bg-ink-900/60 p-5 sm:p-7">
       <div class="max-w-2xl">
@@ -199,6 +246,8 @@ const tone: Record<string, string> = {
   </main>
   <SiteFooter />
 </BaseLayout>
+
+<script defer src="/scripts/ask-notes.js"></script>
 
 <script>
   import { getSupabase } from '../lib/supabase';
