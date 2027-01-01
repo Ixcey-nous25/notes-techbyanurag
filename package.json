@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "test:security": "node --test workers/note-submitter/security.test.mjs workers/ask-notes/security.test.mjs"
+    "test:security": "node --test workers/note-submitter/security.test.mjs workers/ask-notes/security.test.mjs",
+    "generate:pdfs": "python3 scripts/generate-pdfs.py"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",

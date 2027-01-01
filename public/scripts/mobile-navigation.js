@@ -41,6 +41,7 @@
     else if (hostname === new URL(notesUrl).hostname) activeKey = 'notes';
     else if (path === '/architecture') activeKey = 'architecture';
     else if (path === '/contact') activeKey = 'contact';
+    else if (path === '/pdfs') activeKey = 'pdfs';
     links.forEach((link, index) => {
       if (link.dataset.navKey === activeKey) { navigation.dataset.activeIndex = String(index); link.setAttribute('aria-current', 'page'); }
       else link.removeAttribute('aria-current');

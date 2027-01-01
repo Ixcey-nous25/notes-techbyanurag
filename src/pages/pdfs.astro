@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { pdfs } from '../data/pdfs';
+
+const r2Base = (import.meta.env.PUBLIC_PDF_CDN_URL ?? import.meta.env.PUBLIC_R2_BASE_URL ?? '').trim().replace(/\/+$/, '');
+---
+
+<BaseLayout title="Vulnerability PDF Vault — Anurag Notes" description="Portable cybersecurity field guides and vulnerability references.">
+  <SiteHeader transition:persist="site-navigation" />
+  <main class="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
+    <header data-reveal="up">
+      <p class="font-mono text-xs text-mint-400">// research vault / field guides</p>
+      <h1 class="mt-2 font-display text-3xl font-600 sm:text-5xl">Vulnerability <span class="text-cyan-300">PDF Vault</span></h1>
+      <p class="mt-3 max-w-2xl text-sm text-slate-400">Concise, structured references for web, infrastructure, API, and workflow security work.</p>
+    </header>
+
+    <section class="mt-8" data-pdf-vault aria-labelledby="pdf-vault-title">
+      <h2 id="pdf-vault-title" class="sr-only">PDF research files</h2>
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <label class="sr-only" for="pdf-search">Search PDFs</label>
+        <input id="pdf-search" data-pdf-search type="search" placeholder="Search title, category, or tag…" class="min-h-11 flex-1 rounded-lg border border-ink-600 bg-ink-950 px-3 text-sm text-slate-100 outline-none focus:border-cyan-400" />
+        <div class="flex flex-wrap gap-2" data-pdf-filters>
+          {['All', 'Web', 'Infrastructure', 'Workflow'].map((category) => (
+            <button type="button" data-pdf-filter={category} aria-pressed={category === 'All' ? 'true' : 'false'} class="rounded-full border border-ink-600 px-3 py-2 font-mono text-xs text-slate-300 aria-[pressed=true]:border-cyan-400/50 aria-[pressed=true]:bg-cyan-400/10">{category}</button>
+          ))}
+        </div>
+      </div>
+      <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-pdf-grid>
+        {pdfs.map((pdf) => {
+          const href = r2Base ? `${r2Base}/${pdf.key}` : `/pdfs/${pdf.key}`;
+          return (
+            <article data-pdf-card data-category={pdf.category} data-search={`${pdf.title} ${pdf.category} ${pdf.tags.join(' ')}`} class="glass-card rounded-xl border border-ink-700/80 p-5">
+              <p class="font-mono text-[0.65rem] uppercase tracking-wider text-cyan-300">{pdf.category}</p>
+              <h3 class="mt-2 font-display text-lg text-slate-100">{pdf.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-slate-400">{pdf.description}</p>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                {pdf.tags.map((tag) => <span class="rounded-full border border-ink-700 px-2 py-1 text-[0.68rem] text-slate-400">{tag}</span>)}
+              </div>
+              <p class="mt-3 font-mono text-[0.65rem] text-slate-500">{pdf.pages} pages · {pdf.size}</p>
+              <div class="mt-4 flex gap-2">
+                <a href={href} target="_blank" rel="noopener noreferrer" class="liquid-cta rounded-md px-3 py-2 text-xs font-medium">Preview ↗</a>
+                <a href={href} download target="_blank" rel="noopener noreferrer" class="rounded-md border border-ink-600 px-3 py-2 text-xs text-slate-300">Download</a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <p data-pdf-empty hidden class="mt-6 rounded-lg border border-ink-700 p-5 text-sm text-slate-400">No matching field guides.</p>
+    </section>
+  </main>
+  <SiteFooter />
+</BaseLayout>
