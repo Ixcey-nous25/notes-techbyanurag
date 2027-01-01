@@ -20,7 +20,11 @@ const r2Base = (import.meta.env.PUBLIC_PDF_CDN_URL ?? import.meta.env.PUBLIC_R2_
       <h2 id="pdf-vault-title" class="sr-only">PDF research files</h2>
       <div class="flex flex-col gap-3 sm:flex-row">
         <label class="sr-only" for="pdf-search">Search PDFs</label>
-        <input id="pdf-search" data-pdf-search type="search" placeholder="Search title, category, or tag…" class="min-h-11 flex-1 rounded-lg border border-ink-600 bg-ink-950 px-3 text-sm text-slate-100 outline-none focus:border-cyan-400" />
+        <div class="relative flex-1">
+          <input id="pdf-search" data-pdf-search type="search" placeholder="Search title, category, or tag…" class="min-h-11 w-full rounded-lg border border-ink-600 bg-ink-950 px-3 pr-12 text-sm text-slate-100 outline-none focus:border-cyan-400" />
+          <button type="button" data-pdf-clear aria-label="Clear PDF search" class="absolute right-1 top-1/2 min-h-11 min-w-11 -translate-y-1/2 rounded-md text-slate-400">×</button>
+        </div>
+        <p data-pdf-status class="mt-4 font-mono text-xs text-slate-500" role="status" aria-live="polite"></p>
         <div class="flex flex-wrap gap-2" data-pdf-filters>
           {['All', 'Web', 'Infrastructure', 'Workflow'].map((category) => (
             <button type="button" data-pdf-filter={category} aria-pressed={category === 'All' ? 'true' : 'false'} class="rounded-full border border-ink-600 px-3 py-2 font-mono text-xs text-slate-300 aria-[pressed=true]:border-cyan-400/50 aria-[pressed=true]:bg-cyan-400/10">{category}</button>

@@ -32,6 +32,15 @@
   }
   panel.dataset.askNotesReady = 'true';
 
+  panel.querySelectorAll('[data-ask-prompt]').forEach((button) => {
+    if (!(button instanceof HTMLButtonElement)) return;
+    button.addEventListener('click', () => {
+      questionField.value = button.dataset.askPrompt?.slice(0, 300) ?? '';
+      questionField.focus();
+      questionField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+
   const endpoint = panel.dataset.endpoint ?? '';
   const isAllowedEndpoint = () => {
     try {
@@ -77,6 +86,8 @@
       const listItem = document.createElement('li');
       const link = document.createElement('a');
       link.href = url.href;
+      link.target = '_blank';
+      link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.className = 'text-mint-300 underline decoration-mint-500/40 underline-offset-4 hover:text-mint-200';
       link.textContent = item.title.slice(0, 180);

@@ -76,6 +76,18 @@ const tone: Record<string, string> = {
           Ask
         </button>
       </form>
+      <div class="mt-3 flex flex-wrap gap-2" aria-label="Suggested questions">
+        {[
+          'How do I test IDOR?',
+          'Explain SSRF cloud metadata',
+          'Linux privilege escalation checklist',
+          'Nmap reconnaissance workflow',
+        ].map((prompt) => (
+          <button type="button" data-ask-prompt={prompt} class="min-h-11 rounded-full border border-ink-600 px-3 py-2 text-xs text-slate-300 transition hover:border-mint-500/50 hover:text-mint-300">
+            {prompt}
+          </button>
+        ))}
+      </div>
       <p data-ask-notes-status role="status" aria-live="polite" class="mt-3 min-h-5 text-sm text-slate-400">
         {!askNotesUrl && 'Set PUBLIC_ASK_NOTES_URL in the site build environment to enable note search.'}
       </p>
@@ -223,20 +235,85 @@ const tone: Record<string, string> = {
         No notes published yet.
       </p>
     )}
-    <section class="note-toolbar mt-10" aria-label="Filter published notes">
-      <label class="sr-only" for="notes-search">Search published notes</label>
-      <input id="notes-search" type="search" data-note-search placeholder="Search title, description, or tag" autocomplete="off" />
-      <label class="sr-only" for="notes-tag-filter">Filter by tag</label>
-      <select id="notes-tag-filter" data-note-tag-filter>
-        <option value="">All tags</option>
-      </select>
-      <p data-note-filter-status class="basis-full text-xs text-slate-500" role="status" aria-live="polite"></p>
+    <section class="mt-10 glass-card rounded-xl border border-ink-700/80 p-4 sm:p-5" data-note-console aria-label="Search and filter published notes">
+      <div class="flex flex-col gap-3 lg:flex-row">
+        <div class="relative flex-1">
+          <label class="sr-only" for="notes-search">Search published notes</label>
+          <input id="notes-search" type="search" data-note-search placeholder="Search title, description, tags, topic, or difficulty" autocomplete="off" class="w-full min-h-12 rounded-lg border border-ink-600 bg-ink-950 px-4 pr-12 text-sm text-slate-100 outline-none focus:border-mint-500" />
+          <button type="button" data-note-search-clear aria-label="Clear search" class="absolute right-2 top-1/2 min-h-11 min-w-11 -translate-y-1/2 rounded-md text-slate-400 hover:text-slate-100">×</button>
+        </div>
+        <p data-note-filter-status class="flex min-h-12 items-center font-mono text-xs text-slate-400 lg:px-2" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center gap-2" aria-label="Difficulty filters">
+        {[
+          ['All', 'all'],
+          ['Beginner', 'beginner'],
+          ['Intermediate', 'intermediate'],
+          ['Advanced', 'advanced'],
+        ].map(([label, value]) => (
+          <button type="button" data-note-difficulty={value} aria-pressed={value === 'all' ? 'true' : 'false'} class="min-h-11 rounded-full border border-ink-600 px-3 py-2 font-mono text-xs text-slate-300 aria-[pressed=true]:border-mint-500/50 aria-[pressed=true]:bg-mint-500/10 aria-[pressed=true]:text-mint-300">
+            {label} <span data-difficulty-count={value}></span>
+          </button>
+        ))}
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center gap-2" aria-label="Topic filters">
+        {[
+          ['All Topics', 'all'],
+          ['Web AppSec', 'web'],
+          ['API & Auth', 'api'],
+          ['Linux & AD', 'linux'],
+          ['Recon & Tooling', 'recon'],
+        ].map(([label, value]) => (
+          <button type="button" data-note-topic={value} aria-pressed={value === 'all' ? 'true' : 'false'} class="min-h-11 rounded-full border border-ink-600 px-3 py-2 text-xs text-slate-300 aria-[pressed=true]:border-cyan-400/50 aria-[pressed=true]:bg-cyan-400/10 aria-[pressed=true]:text-cyan-300">
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <details data-tag-drawer class="mt-3 rounded-lg border border-ink-700/80 bg-ink-950/40">
+        <summary class="min-h-11 cursor-pointer px-3 py-3 font-mono text-xs text-slate-300">Filter by Tags</summary>
+        <div class="border-t border-ink-700/70 p-3">
+          <label class="sr-only" for="tag-search">Search tags</label>
+          <input id="tag-search" type="search" data-tag-search placeholder="Search tags…" autocomplete="off" class="min-h-11 w-full rounded-md border border-ink-600 bg-ink-950 px-3 text-sm text-slate-100 outline-none focus:border-mint-500" />
+          <div data-tag-options class="mt-3 flex max-h-44 flex-wrap gap-2 overflow-y-auto"></div>
+        </div>
+      </details>
+
+      <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-ink-700/70 pt-3">
+        <div data-active-filters class="flex min-h-11 flex-1 flex-wrap gap-2" aria-label="Active filters"></div>
+        <label class="sr-only" for="note-sort">Sort notes</label>
+        <select id="note-sort" data-note-sort class="min-h-11 rounded-md border border-ink-600 bg-ink-950 px-3 text-xs text-slate-300">
+          <option value="newest">Newest</option>
+          <option value="difficulty">Difficulty</option>
+          <option value="az">A–Z</option>
+        </select>
+        <div class="flex gap-1" aria-label="Layout">
+          <button type="button" data-note-layout="grid" aria-pressed="true" class="min-h-11 min-w-11 rounded-md border border-ink-600 text-xs text-slate-300 aria-[pressed=true]:border-mint-500/50 aria-[pressed=true]:text-mint-300">Grid</button>
+          <button type="button" data-note-layout="list" aria-pressed="false" class="min-h-11 min-w-11 rounded-md border border-ink-600 text-xs text-slate-300 aria-[pressed=true]:border-mint-500/50 aria-[pressed=true]:text-mint-300">List</button>
+        </div>
+      </div>
+      <button type="button" data-note-reset hidden class="mt-3 min-h-11 text-sm text-cyan-300 underline underline-offset-4">Reset all</button>
     </section>
-    <div id="notes-index" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
+    <section data-note-empty hidden class="mt-6 rounded-xl border border-dashed border-cyan-400/30 p-8 text-center" aria-live="polite">
+      <p class="font-display text-lg text-slate-100">No notes match this search.</p>
+      <p class="mt-2 text-sm text-slate-400">Try a broader query or ask the retrieval engine.</p>
+      <div class="mt-4 flex flex-wrap justify-center gap-2">
+        <button type="button" data-ask-notes-handoff class="liquid-cta min-h-11 rounded-md px-4 py-2 text-sm text-ink-950">Ask My Notes AI about this query</button>
+        <button type="button" data-note-empty-reset class="min-h-11 rounded-md border border-ink-600 px-4 py-2 text-sm text-slate-300">Reset filters</button>
+      </div>
+    </section>
+
+    <div id="notes-index" data-note-grid class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {fileNotes.map((note, index) => (
           <a
             href={`/${note.slug}/`}
             data-note-tags={note.tags.join(' ')}
+            data-note-difficulty={note.difficulty}
+            data-note-category={note.tags.join(' ').toLowerCase()}
+            data-note-pubdate={note.pubDate.toISOString()}
             data-tilt-card
             data-reveal="up"
             data-reveal-order={index}
@@ -305,6 +382,9 @@ const tone: Record<string, string> = {
     card.dataset.tiltCard = '';
     card.dataset.reveal = 'up';
     card.dataset.noteTags = (Array.isArray(note.tags) ? note.tags : []).filter((tag) => typeof tag === 'string').join(' ');
+    card.dataset.noteDifficulty = note.difficulty;
+    card.dataset.noteCategory = card.dataset.noteTags.toLowerCase();
+    card.dataset.notePubdate = parsedDate.toISOString();
     card.classList.add('is-visible');
 
     const metadata = document.createElement('div');
