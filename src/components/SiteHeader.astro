@@ -1,6 +1,8 @@
 ---
 import { site } from '../config/site';
 
+const siteOrigin = new URL(site.url).origin;
+const isExternal = (href: string) => new URL(href, site.url).origin !== siteOrigin;
 const notesIndexEndpoint = import.meta.env.PUBLIC_ASK_NOTES_URL ?? '';
 const links = [
   { key: 'home', href: site.modules.home, label: 'Home' },
@@ -11,14 +13,14 @@ const links = [
 ];
 ---
 
-<header data-dynamic-island data-open="false" data-active-key={site.activeSection} data-notes-index-endpoint={notesIndexEndpoint} class="dynamic-island" aria-label="Anurag Network navigation">
-  <a class="island-brand" href={site.modules.home} aria-label="Anurag.Network home">
+<header transition:persist="site-header" data-dynamic-island data-open="false" data-active-key={site.activeSection} data-notes-index-endpoint={notesIndexEndpoint} class="dynamic-island" aria-label="Anurag Network navigation">
+  <a class="island-brand" href={site.modules.home} target={isExternal(site.modules.home) ? '_blank' : undefined} rel={isExternal(site.modules.home) ? 'noopener noreferrer' : undefined} aria-label="Anurag.Network home">
     <span class="island-mark" aria-hidden="true">&gt;_</span>
     <span>Anurag<span class="text-cyan-300">.Network</span></span>
   </a>
   <nav id="primary-navigation" class="island-links" data-island-links data-active-index="3" aria-label="Primary navigation">
     {links.map((link) => (
-      <a class="island-link" data-nav-key={link.key} href={link.href}>{link.label}</a>
+      <a class="island-link" data-nav-key={link.key} href={link.href} target={isExternal(link.href) ? '_blank' : undefined} rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}>{link.label}</a>
     ))}
   </nav>
   <span class="island-live" aria-label="Systems online">
@@ -27,7 +29,7 @@ const links = [
   <button type="button" class="island-action" data-palette-open aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K">
     <span aria-hidden="true">⌘K</span>
   </button>
-  <button type="button" class="island-action island-toggle" data-island-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Open navigation menu">
+  <button type="button" class="island-action island-toggle" data-island-toggle aria-controls="primary-navigation-sheet" aria-expanded="false" aria-label="Open navigation menu">
     <span aria-hidden="true">☰</span>
   </button>
 </header>
