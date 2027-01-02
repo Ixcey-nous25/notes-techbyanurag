@@ -94,7 +94,7 @@ test('serves the bounded published note index to the allowed portal origins', as
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), MAIN_ORIGIN);
   assert.match(response.headers.get('Vary') ?? '', /Origin/);
-  assert.equal(response.headers.get('Cache-Control'), 'public, max-age=60');
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.deepEqual(await response.json(), notes);
   assert.equal(calls.length, 1);
 });
@@ -197,7 +197,7 @@ test('retrieves relevant notes, calls Gemini with the secret header, and returns
   assert.doesNotMatch(geminiRequest.body.contents[0].parts[0].text, /forged external citation/);
 });
 
-test('matches partial query terms and returns every bounded related note', async (t) => {
+test('matches exact query tokens without expanding short substrings', async (t) => {
   const relatedNotes = [
     ...notes,
     {
@@ -238,10 +238,26 @@ test('matches partial query terms and returns every bounded related note', async
   );
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.related.length, 4);
-  assert.equal(geminiNotes.length, 3);
-  assert.ok(payload.related.some((note) => note.title === notes[0].title));
-  assert.ok(payload.related.some((note) => note.title === 'Authentication boundaries'));
+  assert.deepEqual(payload.related.map((note) => note.title), ['Auth token handling']);
+  assert.deepEqual(geminiNotes.map((note) => note.title), ['Auth token handling']);
+});
+
+test('ignores stop words and short incidental tokens during retrieval', async (t) => {
+  const calls = await withFetchMock(t, (url) => {
+    if (url.href === `${ORIGIN}/notes-index.json`) return Response.json(notes);
+    throw new Error('Gemini must not run when a query has no searchable terms.');
+  });
+  const response = await worker.fetch(
+    request({ payload: { question: 'in' }, ip: '192.0.2.57' }),
+    { GEMINI_API_KEY: API_KEY },
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    answer: 'I could not find a relevant answer in the published notes.',
+    sources: [],
+    related: [],
+  });
+  assert.equal(calls.length, 1);
 });
 
 test('returns a grounded no-match response without calling Gemini', async (t) => {

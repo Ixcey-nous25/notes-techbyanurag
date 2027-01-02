@@ -9,6 +9,9 @@ import { site } from './src/config/site.ts';
 export default defineConfig({
   site: site.url,
   integrations: [sitemap()],
+  build: {
+    inlineStylesheets: 'never',
+  },
   markdown: {
     processor: unified({ rehypePlugins: [rehypeSanitize] }),
   },

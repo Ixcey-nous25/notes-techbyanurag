@@ -6,9 +6,18 @@ const MAX_REQUEST_BYTES = 4096;
 const MAX_INDEX_BYTES = 512 * 1024;
 const MAX_GEMINI_BYTES = 128 * 1024;
 const MAX_QUESTION_LENGTH = 300;
+const MAX_SEARCH_TERMS = 16;
 const MAX_REQUESTS_PER_WINDOW = 15;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const MAX_RATE_LIMIT_BUCKETS = 500;
+const SEARCH_STOP_WORDS = new Set([
+  'a', 'about', 'after', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by',
+  'can', 'could', 'do', 'does', 'for', 'from', 'have', 'how', 'in', 'into',
+  'is', 'it', 'of', 'on', 'or', 'the', 'their', 'there', 'these', 'this',
+  'those', 'to', 'was', 'what', 'when', 'where', 'which', 'who', 'why',
+  'with', 'would',
+]);
+const SHORT_SECURITY_TERMS = new Set(['sqli', 'xss', 'ad', 'ci', 'cd', 'os', 'ip']);
 const ALLOWED_ORIGINS = new Set([
   'https://techbyanurag.me',
   'https://visualize.techbyanurag.me',
@@ -155,7 +164,13 @@ async function readLimitedBody(
 }
 
 function tokenize(value: string): string[] {
-  return value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
+  return value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function searchTerms(value: string): string[] {
+  return [...new Set(tokenize(value))]
+    .filter((term) => (term.length >= 3 || SHORT_SECURITY_TERMS.has(term)) && !SEARCH_STOP_WORDS.has(term))
+    .slice(0, MAX_SEARCH_TERMS);
 }
 
 function validateIndexedNote(value: unknown): IndexedNote | null {
@@ -244,7 +259,6 @@ async function handleIndexRequest(request: Request, env: Env, origin: string): P
   try {
     const notes = await loadNotes();
     const headers = corsHeaders(origin);
-    headers.set('Cache-Control', 'public, max-age=60');
     return new Response(JSON.stringify(notes), { status: 200, headers });
   } catch {
     console.warn('Ask My Notes could not load its published notes index.');
@@ -253,30 +267,22 @@ async function handleIndexRequest(request: Request, env: Env, origin: string): P
 }
 
 function rankNotes(question: string, notes: IndexedNote[]) {
-  const ignoredTerms = new Set([
-    'about', 'after', 'against', 'and', 'are', 'can', 'could', 'does', 'for',
-    'from', 'have', 'how', 'into', 'its', 'not', 'that', 'the', 'their',
-    'there', 'these', 'this', 'those', 'was', 'what', 'when', 'where', 'which',
-    'who', 'why', 'with', 'would',
-  ]);
-  const terms = [...new Set(tokenize(question).filter((term) => !ignoredTerms.has(term)))];
+  const terms = searchTerms(question);
   if (terms.length === 0) return [];
 
   return notes
     .map((note) => {
-      const title = tokenize(note.title);
-      const tags = tokenize(note.tags.join(' '));
-      const summary = tokenize(note.summary);
-      const body = tokenize(note.body);
-      const matches = (tokens: string[], term: string) =>
-        tokens.some((token) => token.includes(term) || term.includes(token));
+      const title = new Set(tokenize(note.title));
+      const tags = new Set(tokenize(note.tags.join(' ')));
+      const summary = new Set(tokenize(note.summary));
+      const body = new Set(tokenize(note.body));
       const score = terms.reduce(
         (total, term) =>
           total +
-          (matches(title, term) ? 8 : 0) +
-          (matches(tags, term) ? 6 : 0) +
-          (matches(summary, term) ? 3 : 0) +
-          (matches(body, term) ? 1 : 0),
+          (title.has(term) ? 8 : 0) +
+          (tags.has(term) ? 6 : 0) +
+          (summary.has(term) ? 3 : 0) +
+          (body.has(term) ? 1 : 0),
         0,
       );
       return { note, score };
@@ -289,13 +295,12 @@ function createRelatedNotes(
   question: string,
   ranked: ReturnType<typeof rankNotes>,
 ) {
-  const terms = tokenize(question);
+  const terms = new Set(searchTerms(question));
   return ranked.map(({ note }) => {
     const body = note.body.replace(/\s+/g, ' ').trim();
-    const lowerBody = body.toLowerCase();
-    const matchIndex = terms
-      .map((term) => lowerBody.indexOf(term))
-      .find((index) => index >= 0) ?? 0;
+    const matchIndex = [...body.matchAll(/[\p{L}\p{N}]+/gu)]
+      .find((match) => terms.has(match[0].normalize('NFKC').toLowerCase()))
+      ?.index ?? 0;
     const start = Math.max(0, matchIndex - 80);
     const snippet = `${start > 0 ? '…' : ''}${body.slice(start, start + 220).trim()}${start + 220 < body.length ? '…' : ''}`;
     return {

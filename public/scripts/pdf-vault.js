@@ -15,13 +15,19 @@
     const params = new URL(window.location.href).searchParams;
     search.value = (params.get('q') ?? '').slice(0, 200);
     let category = allowedCategories.has(params.get('category') ?? '') ? (params.get('category') ?? 'All') : 'All';
+    const stopWords = new Set(['a', 'an', 'and', 'are', 'for', 'in', 'of', 'on', 'the', 'to', 'with']);
+    const shortSecurityTerms = new Set(['sqli', 'xss', 'ad', 'ci', 'cd', 'os', 'ip']);
+    const words = (value) => new Set(value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
 
     const apply = () => {
-      const query = search.value.normalize('NFKC').trim().toLowerCase();
+      const terms = [...words(search.value)]
+        .filter((term) => (term.length >= 3 || shortSecurityTerms.has(term)) && !stopWords.has(term))
+        .slice(0, 16);
       let visibleCount = 0;
       for (const card of cards) {
+        const cardWords = words(card.dataset.search ?? '');
         const visible = (category === 'All' || card.dataset.category === category) &&
-          (!query || (card.dataset.search ?? '').toLowerCase().includes(query));
+          (!search.value.trim() || !terms.length || terms.every((term) => cardWords.has(term)));
         card.hidden = !visible;
         if (visible) visibleCount++;
       }

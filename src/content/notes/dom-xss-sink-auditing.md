@@ -25,9 +25,9 @@ widgets. Classify data provenance and expected data type.
 
 ## Sink inventory
 
-High-risk sinks include `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`,
-`eval`, `Function`, `setTimeout(string)`, `setInterval(string)`, `execCommand`, and
-URL/navigation sinks. Framework-specific sink equivalents require framework guidance.
+High-risk sinks include APIs that parse strings as HTML, document-writing methods, dynamic code
+execution, command-like browser methods, and URL/navigation sinks. Framework-specific sink
+equivalents require framework guidance.
 
 ## Auditing workflow
 
@@ -41,8 +41,8 @@ URL/navigation sinks. Framework-specific sink equivalents require framework guid
 
 Prefer text APIs (`textContent`, safe DOM construction). If HTML is required, sanitize with a
 current DOMPurify build using a strict allowlist and call `Sanitize` on strings only. DOMPurify is
-not a substitute for eliminating sinks. A nonce-based CSP without `unsafe-inline` and without
-`unsafe-eval` blocks many injected scripts, but CSP is defense-in-depth rather than input validation.
+not a substitute for eliminating sinks. A nonce-based CSP without inline script allowances or
+dynamic code compilation blocks many injected scripts, but CSP is defense-in-depth rather than input validation.
 
 ## Test checklist
 

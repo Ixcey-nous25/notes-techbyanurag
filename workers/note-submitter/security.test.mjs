@@ -482,9 +482,13 @@ test('keeps secrets and stack traces out of API failure logs and client response
 
 test('form status handling uses text nodes and prevents unsafe autocomplete/double-submit', async () => {
   const page = await readFile(new URL('../../src/pages/index.astro', import.meta.url), 'utf8');
-  const formScript = page.slice(page.indexOf('interface SubmissionResponse'));
+  const formScript = await readFile(new URL('../../src/scripts/note-submission.ts', import.meta.url), 'utf8');
   assert.match(page, /autocomplete="off"/);
   assert.match(page, /novalidate/);
+  assert.match(page, /method="post"/);
+  assert.match(page, /<script src="\.\.\/scripts\/note-submission\.ts"><\/script>/);
+  assert.match(formScript, /astro:page-load/);
+  assert.match(formScript, /form\.dataset\.ready/);
   assert.match(formScript, /let isSubmitting = false/);
   assert.match(formScript, /status\.textContent/);
   assert.doesNotMatch(formScript, /\.innerHTML\s*=|insertAdjacentHTML/);

@@ -7,11 +7,22 @@
   const topicRules = {
     web: ['web', 'xss', 'csrf', 'ssrf', 'sqli', 'dom', 'upload', 'smuggling', 'appsec'],
     api: ['api', 'jwt', 'auth', 'oauth', 'idor', 'bola', 'csrf'],
-    linux: ['linux', 'active-directory', 'active directory', 'privilege', 'ad'],
+    linux: ['linux', 'active-directory', 'active directory', 'privilege'],
     recon: ['recon', 'nmap', 'burp', 'tooling', 'methodology'],
   };
 
   const normalize = (value) => value.normalize('NFKC').trim().toLowerCase();
+  const stopWords = new Set([
+    'a', 'about', 'after', 'an', 'and', 'are', 'as', 'at', 'be', 'by',
+    'can', 'could', 'do', 'does', 'for', 'from', 'how', 'in', 'into',
+    'is', 'it', 'of', 'on', 'or', 'the', 'this', 'to', 'was', 'what',
+    'when', 'where', 'which', 'with',
+  ]);
+  const shortSecurityTerms = new Set(['sqli', 'xss', 'ad', 'ci', 'cd', 'os', 'ip']);
+  const queryTerms = (value) => [...new Set(normalize(value).match(/[\p{L}\p{N}]+/gu) ?? [])]
+    .filter((term) => (term.length >= 3 || shortSecurityTerms.has(term)) && !stopWords.has(term))
+    .slice(0, 16);
+  const wordSet = (value) => new Set(value.match(/[\p{L}\p{N}]+/gu) ?? []);
   const sanitizeParam = (value, allowed) => {
     const normalized = normalize(value).slice(0, 80);
     return allowed.includes(normalized) ? normalized : '';
@@ -66,27 +77,19 @@
     const cardTags = (card) =>
       (card.dataset.noteTags ?? '').split(/\s+/).map(normalize).filter(Boolean);
 
-    const topicForCard = (card) => {
-      const haystack = normalize(`${card.dataset.noteCategory ?? ''} ${card.dataset.noteTags ?? ''}`);
-      return Object.entries(topicRules).find(([, terms]) =>
-        terms.some((term) => haystack.includes(normalize(term)))
-      )?.[0] ?? '';
-    };
-
     const highlight = (element, original, terms) => {
       if (!(element instanceof HTMLElement) || !terms.length) {
         if (element instanceof HTMLElement) element.textContent = original;
         return;
       }
       const fragments = [];
-      const lower = original.toLocaleLowerCase();
       let cursor = 0;
       const matches = [];
-      for (const term of terms) {
-        let from = 0;
-        while ((from = lower.indexOf(term, from)) !== -1) {
-          matches.push([from, from + term.length]);
-          from += term.length;
+      const selectedTerms = new Set(terms);
+      for (const match of original.matchAll(/[\p{L}\p{N}]+/gu)) {
+        if (selectedTerms.has(normalize(match[0]))) {
+          matches.push([match.index, match.index + match[0].length]);
+          if (matches.length >= 80) break;
         }
       }
       matches.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
@@ -117,7 +120,7 @@
       const query = normalize(tagSearch.value);
       tagOptions.replaceChildren();
       for (const tag of allTags()) {
-        if (query && !tag.includes(query)) continue;
+        if (query && !tag.startsWith(query)) continue;
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.tagValue = tag;
@@ -151,7 +154,7 @@
     };
 
     const apply = () => {
-      const terms = normalize(search.value).split(/\s+/).filter(Boolean);
+      const terms = queryTerms(search.value);
       const cardList = cards();
       let visible = 0;
       const difficultyCounts = { all: 0, beginner: 0, intermediate: 0, advanced: 0 };
@@ -160,10 +163,13 @@
         const level = normalize(card.dataset.noteDifficulty ?? '');
         if (difficultyCounts[level] !== undefined) difficultyCounts[level]++;
         difficultyCounts.all++;
-        const haystack = cardText(card);
-        const matchesQuery = terms.every((term) => haystack.includes(term));
+        const haystack = wordSet(cardText(card));
+        const matchesQuery =
+          !search.value.trim() || !terms.length || terms.every((term) => haystack.has(term));
         const matchesDifficulty = difficulty === 'all' || level === difficulty;
-        const matchesTopic = topic === 'all' || topicForCard(card) === topic;
+        const matchesTopic = topic === 'all' || topicRules[topic].some((term) =>
+          cardTags(card).some((tag) => tag.startsWith(normalize(term)))
+        );
         const matchesTags = [...selectedTags].every((tag) => cardTags(card).includes(tag));
         const show = matchesQuery && matchesDifficulty && matchesTopic && matchesTags;
         card.hidden = !show;
@@ -243,16 +249,23 @@
       layout = button.dataset.noteLayout === 'list' ? 'list' : 'grid';
       apply();
     }));
-    sort.addEventListener('change', () => {
-      const cardList = cards();
+    const sortCards = () => {
+      const currentCards = cards();
       const multiplier = sort.value === 'difficulty'
         ? { beginner: 0, intermediate: 1, advanced: 2 }
         : null;
-      cardList.sort((a, b) => {
+      const sortedCards = [...currentCards].sort((a, b) => {
         if (sort.value === 'az') return (a.querySelector('h2')?.textContent ?? '').localeCompare(b.querySelector('h2')?.textContent ?? '');
         if (sort.value === 'difficulty') return (multiplier?.[normalize(a.dataset.noteDifficulty ?? '')] ?? 9) - (multiplier?.[normalize(b.dataset.noteDifficulty ?? '')] ?? 9);
         return (Date.parse(b.dataset.notePubdate ?? '') || 0) - (Date.parse(a.dataset.notePubdate ?? '') || 0);
-      }).forEach((card) => grid.append(card));
+      });
+      if (sortedCards.some((card, index) => card !== currentCards[index])) {
+        sortedCards.forEach((card) => grid.append(card));
+      }
+    };
+
+    sort.addEventListener('change', () => {
+      sortCards();
       apply();
     });
     reset.addEventListener('click', () => {
@@ -262,6 +275,7 @@
       selectedTags.clear();
       sort.value = 'newest';
       layout = 'grid';
+      sortCards();
       apply();
     });
     document.querySelector('[data-note-empty-reset]')?.addEventListener('click', () => reset.click());
@@ -290,8 +304,12 @@
     });
 
     observer?.disconnect();
-    observer = new MutationObserver(() => apply());
+    observer = new MutationObserver(() => {
+      sortCards();
+      apply();
+    });
     observer.observe(grid, { childList: true });
+    sortCards();
     apply();
   };
 

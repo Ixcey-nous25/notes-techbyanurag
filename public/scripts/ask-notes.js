@@ -86,9 +86,6 @@
       const listItem = document.createElement('li');
       const link = document.createElement('a');
       link.href = url.href;
-      link.target = '_blank';
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
       link.className = 'text-mint-300 underline decoration-mint-500/40 underline-offset-4 hover:text-mint-200';
       link.textContent = item.title.slice(0, 180);
       listItem.append(link);
@@ -119,12 +116,11 @@
       const tags = document.createElement('p');
       card.className = 'rounded-lg border border-ink-700 bg-ink-900/60 p-3';
       link.href = url.href;
-      link.rel = 'noopener noreferrer';
-      link.className = 'font-display text-sm font-500 text-mint-300 underline decoration-mint-500/30 underline-offset-4';
+      link.className = 'font-display text-sm font-medium text-mint-300 underline decoration-mint-500/30 underline-offset-4';
       link.textContent = item.title.slice(0, 180);
       snippet.className = 'mt-2 text-xs leading-relaxed text-slate-400';
       snippet.textContent = typeof item.snippet === 'string' ? item.snippet.slice(0, 240) : '';
-      tags.className = 'mt-2 font-mono text-[10px] text-slate-500';
+      tags.className = 'mt-2 font-mono text-[10px] text-slate-400';
       tags.textContent = Array.isArray(item.tags)
         ? item.tags.filter((tag) => typeof tag === 'string').slice(0, 8).map((tag) => `#${tag.slice(0, 40)}`).join(' ')
         : '';

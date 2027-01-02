@@ -1,4 +1,12 @@
 (() => {
+  const isOwnDomain = (href) => {
+    try {
+      const hostname = new URL(href).hostname.toLowerCase();
+      return hostname === 'techbyanurag.me' || hostname.endsWith('.techbyanurag.me');
+    } catch {
+      return false;
+    }
+  };
   const island = document.querySelector('[data-dynamic-island]');
   const navigation = island?.querySelector('[data-island-links]');
   const toggle = island?.querySelector('[data-island-toggle]');
@@ -177,12 +185,18 @@
       .catch(() => { noteLoadMessage = 'Published notes are temporarily unavailable in the portal.'; return []; });
     return noteLoad;
   };
+  const searchStopWords = new Set(['a', 'an', 'and', 'are', 'for', 'from', 'in', 'of', 'on', 'the', 'to', 'with']);
+  const shortSearchTerms = new Set(['sqli', 'xss', 'ad', 'ci', 'cd', 'os', 'ip']);
   const score = (item, terms) => {
-    const haystack = `${item.title} ${item.detail} ${item.keywords ?? ''}`.normalize('NFKC').toLowerCase();
-    return terms.reduce((total, term) => total + (haystack.includes(term) ? 1 : 0), 0);
+    const text = `${item.title} ${item.detail} ${item.keywords ?? ''}`.normalize('NFKC').toLowerCase();
+    const haystack = new Set(text.match(/[\p{L}\p{N}]+/gu) ?? []);
+    const tokens = [...new Set(terms.map((term) => term.toLowerCase()))]
+      .filter((term) => (term.length >= 3 || shortSearchTerms.has(term)) && !searchStopWords.has(term))
+      .slice(0, 16);
+    return tokens.reduce((total, term) => total + (haystack.has(term) ? 1 : 0), 0);
   };
   const renderResults = () => {
-    const terms = query.value.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = query.value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
     const commands = [...routes, ...scenarios, ...noteCommands].map((item) => ({ item, score: terms.length ? score(item, terms) : 0 })).filter(({ score: value }) => !terms.length || value > 0).sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title)).slice(0, 30).map(({ item }) => item);
     results.replaceChildren();
     activeIndex = Math.min(activeIndex, Math.max(commands.length - 1, 0));
@@ -262,7 +276,7 @@
     const anchors = node instanceof HTMLAnchorElement ? [node] : [...(node.querySelectorAll?.('a[href]') ?? [])];
     anchors.forEach((anchor) => {
       const url = new URL(anchor.href, window.location.href);
-      if (!['http:', 'https:'].includes(url.protocol) || url.origin === window.location.origin) return;
+      if (!['http:', 'https:'].includes(url.protocol) || url.origin === window.location.origin || isOwnDomain(url.href)) return;
       anchor.target = '_blank';
       const relTokens = new Set(anchor.rel.split(/\s+/).filter(Boolean));
       relTokens.add('noopener');
