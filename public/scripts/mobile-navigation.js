@@ -74,18 +74,9 @@
   menuSheet.append(menuClose, sheetNavigation);
   overlayRoot.append(overlayBackdrop, menuSheet);
   document.body.append(overlayRoot);
-  let previousBodyOverflow = '';
-  let bodyScrollLocked = false;
   const syncBodyScrollLock = () => {
     const shouldLock = island.dataset.open === 'true' || palette.open;
-    if (shouldLock && !bodyScrollLocked) {
-      previousBodyOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      bodyScrollLocked = true;
-    } else if (!shouldLock && bodyScrollLocked) {
-      document.body.style.overflow = previousBodyOverflow;
-      bodyScrollLocked = false;
-    }
+    document.body.classList.toggle('navigation-scroll-locked', shouldLock);
   };
   const updateOverlayLinks = () => {
     links.forEach((sourceLink, index) => {
@@ -95,15 +86,6 @@
       if (sourceLink.hasAttribute('data-parent-active')) sheetLink.setAttribute('data-parent-active', 'true');
       else sheetLink.removeAttribute('data-parent-active');
     });
-  };
-  const updateActivePill = () => {
-    const activeLink = navigation.querySelector('a[data-nav-key][aria-current="page"]');
-    if (!activeLink) return;
-    const trackRect = navigation.getBoundingClientRect();
-    const linkRect = activeLink.getBoundingClientRect();
-    if (!trackRect.width || !linkRect.width) return;
-    navigation.style.setProperty('--pill-x', `${linkRect.left - trackRect.left - navigation.clientLeft}px`);
-    navigation.style.setProperty('--pill-width', `${linkRect.width}px`);
   };
   const updateActiveRoute = () => {
     const hostname = window.location.hostname;
@@ -128,7 +110,6 @@
         link.setAttribute('aria-current', 'page');
       }
     });
-    updateActivePill();
     updateOverlayLinks();
   };
   const setMenuOpen = (open) => {
@@ -288,9 +269,6 @@
   new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach(secureExternalLinks)))
     .observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('astro:page-load', () => secureExternalLinks(document));
-  window.addEventListener('resize', updateActivePill, { passive: true });
-  if ('ResizeObserver' in window) new ResizeObserver(updateActivePill).observe(navigation);
-  if (document.fonts?.ready) void document.fonts.ready.then(updateActivePill);
   island.dataset.scrolled = String(window.scrollY > 24);
   updateActiveRoute();
 })();
